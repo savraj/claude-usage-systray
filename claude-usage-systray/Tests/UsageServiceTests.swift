@@ -41,6 +41,25 @@ final class OAuthUsageResponseTests: XCTestCase {
         XCTAssertEqual(response.fiveHour?.utilization, 10.0)
     }
 
+    func testDecodesNullResetsAt() throws {
+        // The API returns resets_at: null when there is no usage to reset
+        // (e.g. seven_day_sonnet at 0%). This used to crash decoding and
+        // surface as "data couldn't be read" with all values falling back to 0.
+        let json = """
+        {
+          "five_hour":   { "utilization": 10.0, "resets_at": "2026-03-19T19:00:00+00:00" },
+          "seven_day":   { "utilization": 20.0, "resets_at": "2026-03-20T11:00:00+00:00" },
+          "seven_day_sonnet": { "utilization": 0.0, "resets_at": null }
+        }
+        """.data(using: .utf8)!
+
+        let response = try JSONDecoder().decode(OAuthUsageResponse.self, from: json)
+
+        XCTAssertEqual(response.sevenDaySonnet?.utilization, 0.0)
+        XCTAssertNil(response.sevenDaySonnet?.resetsAt)
+        XCTAssertNil(response.sevenDaySonnet?.resetsAtDate)
+    }
+
     func testDecodesAllNulls() throws {
         let json = """
         {
